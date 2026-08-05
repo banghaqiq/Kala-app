@@ -1,0 +1,56 @@
+name: CI/CD Staging Deployment
+
+on:
+  push:
+    branches:
+      - main
+      - staging
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v3
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v3
+        with:
+          java-version: '17'
+          distribution: 'zulu'
+          cache: 'gradle'
+
+      - name: Decrypt Staging Secrets & .env
+        run: |
+          echo "GEMINI_API_KEY=${{ secrets.STAGING_GEMINI_API_KEY }}" > .env
+          echo "DATABASE_ENCRYPTION_KEY=${{ secrets.STAGING_DB_KEY }}" >> .env
+          echo "STAGING_SERVER_URL=https://staging.aistudio.dailyschedule.com/api" >> .env
+
+      - name: Grant Execute Permissions to Gradle
+        run: chmod +x gradlew
+        # Fallback to general gradle command if wrapper is not used
+        continue-on-error: true
+
+      - name: Run Unit Tests
+        run: gradle :app:testDebugUnitTest --no-daemon
+
+      - name: Build Staging APK
+        run: gradle :app:assembleDebug --no-daemon
+
+      - name: Upload Artifacts
+        uses: actions/upload-artifact@v3
+        with:
+          name: staging-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Deploy to Staging (Firebase App Distribution)
+        uses: w9jds/firebase-action@master
+        with:
+          args: appdistribution:distribute app/build/outputs/apk/debug/app-debug.apk --app ${{ secrets.FIREBASE_APP_ID }} --groups "testers"
+        env:
+          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
+        continue-on-error: true # Continues if firebase creds are not in standard repo sandbox

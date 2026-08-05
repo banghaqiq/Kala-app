@@ -1,0 +1,6 @@
+{
+  "name": "Kala",
+  "description": "A highly customizable and visually polished iOS-style schedule and calendar app with rich neon accents, customizable categories, and robust local Room database persistence.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
